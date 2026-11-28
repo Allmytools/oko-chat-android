@@ -129,7 +129,13 @@ class OkoWallpaperEmulatorTest {
                 .build(),
         )
         try {
-            assertTrue("The notification was not posted", manager.activeNotifications.any { it.id == 4 })
+            val deadline = SystemClock.elapsedRealtime() + 5_000
+            var posted = manager.activeNotifications.any { it.id == 4 }
+            while (!posted && SystemClock.elapsedRealtime() < deadline) {
+                SystemClock.sleep(100)
+                posted = manager.activeNotifications.any { it.id == 4 }
+            }
+            assertTrue("The notification was not posted", posted)
             shell("cmd statusbar expand-notifications")
             // SystemUI can omit the notification card from the accessibility tree while drawing it.
             SystemClock.sleep(2_000)

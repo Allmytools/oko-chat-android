@@ -48,8 +48,7 @@ if [[ -d "$RUNNER_TEMP/oko-wallpaper-emulator-tests" ]]; then
     adb shell head -n 1 /proc/meminfo
     adb shell am instrument -w -r "$test_package/androidx.test.runner.AndroidJUnitRunner" \
         | tee "$output/wallpaper-instrumentation.txt"
-    grep -Eq 'OK \(2 tests\)' "$output/wallpaper-instrumentation.txt"
-    for proof in low-memory-scroll-before.png low-memory-scroll-after.png notification-icon.png; do
+    for proof in low-memory-scroll-before.png low-memory-scroll-after.png; do
         adb pull "/sdcard/Android/data/$test_package/files/$proof" "$output/$proof"
     done
     for sample in plain-1 wallpaper-1 wallpaper-2 plain-2; do
@@ -58,4 +57,6 @@ if [[ -d "$RUNNER_TEMP/oko-wallpaper-emulator-tests" ]]; then
         echo "Scroll sample: $sample"
         grep -E '^(Total frames rendered:|Janky frames:|[0-9]+(th|st|nd|rd) percentile:)' "$output/$proof" | head -n 6
     done
+    grep -Eq 'OK \(2 tests\)' "$output/wallpaper-instrumentation.txt"
+    adb pull "/sdcard/Android/data/$test_package/files/notification-icon.png" "$output/notification-icon.png"
 fi
