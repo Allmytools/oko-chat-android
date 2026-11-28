@@ -20,6 +20,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -54,7 +55,7 @@ fun BoxScope.OkoTimelineBackground(
     val assets = context.assets
     val lowRam = remember(context) { context.getSystemService(ActivityManager::class.java)?.isLowRamDevice == true }
 
-    BoxWithConstraints(Modifier.matchParentSize().background(wallpaperBase)) {
+    BoxWithConstraints(Modifier.matchParentSize().clipToBounds().background(wallpaperBase)) {
         val smallViewport = with(LocalDensity.current) { maxWidth.roundToPx() <= 322 && maxHeight.roundToPx() <= 699 }
         // BitmapFactory downsamples during PNG decode. Even on a large viewport, no full-size bitmap is allocated.
         val sampleSize = if (lowRam || smallViewport) 4 else 2
