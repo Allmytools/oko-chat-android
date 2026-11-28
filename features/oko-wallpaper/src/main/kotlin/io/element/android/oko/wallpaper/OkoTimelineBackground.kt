@@ -36,8 +36,9 @@ import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
-private const val WALLPAPER = "oko/interatletika_khaos_chystyi_phone_1290x2796.png"
+private const val WALLPAPER_SETTINGS = "oko/wallpapers.json"
 private val lightAccent = Color(0xFF008069)
 private val wallpaperBase = Color(0xFFEFEAE2)
 
@@ -98,8 +99,12 @@ fun BoxScope.OkoTimelineBackground(
     }
 }
 
-private fun decodeWallpaper(assets: AssetManager, sampleSize: Int): ImageBitmap? =
-    assets.open(WALLPAPER).use { input ->
+private fun decodeWallpaper(assets: AssetManager, sampleSize: Int): ImageBitmap? {
+    val settings = assets.open(WALLPAPER_SETTINGS).bufferedReader().use { JSONObject(it.readText()) }
+    val directory = settings.getString("directory")
+    val filename = settings.getString("phone")
+    return assets.open("oko/$directory/$filename").use { input ->
         val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
         BitmapFactory.decodeStream(input, null, options)?.asImageBitmap()
     }
+}
