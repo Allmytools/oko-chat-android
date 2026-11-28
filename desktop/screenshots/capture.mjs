@@ -8,6 +8,9 @@ const [webDirectory, output] = process.argv.slice(2);
 const require = createRequire(resolve(process.env.OKO_PLAYWRIGHT_DIR ?? ".", "package.json"));
 const { chromium, expect } = require("@playwright/test");
 
+// Let the synthetic account keep its verification prompt; omit the toast only from screenshots.
+const screenshotOptions = { animations: "disabled", style: ".mx_ToastContainer { visibility: hidden !important; }" };
+
 const webOrigin = "http://127.0.0.1:8123";
 const homeserver = "https://m.pro.ua";
 const account = "@demo:m.pro.ua";
@@ -164,7 +167,7 @@ try {
                 assert.equal(actualAccent, accent);
                 const onest = await page.evaluate(async () => (await document.fonts.load('400 14px Onest', "OKO ОКО")).length);
                 assert.ok(onest > 0, "Expected the packaged Onest font");
-                if (wide) await page.screenshot({ path: filename("login-" + colorScheme), animations: "disabled" });
+                if (wide) await page.screenshot({ path: filename("login-" + colorScheme), ...screenshotOptions });
             }
 
             // Use the upstream UI test hook with a synthetic user and intercepted Matrix requests.
@@ -188,7 +191,7 @@ try {
                 .first().click({ timeout: 2500 }).catch(() => {});
             await dismissVerificationTip();
             if (background && wide) {
-                await page.screenshot({ path: filename("home-" + colorScheme), animations: "disabled" });
+                await page.screenshot({ path: filename("home-" + colorScheme), ...screenshotOptions });
             }
 
             await page.evaluate((id) => { location.hash = "/room/" + id; }, roomId);
@@ -234,13 +237,13 @@ try {
                     }
                 }
                 console.log("Timeline service styles", viewport.width, JSON.stringify(serviceRows));
-                await page.screenshot({ path: filename("chat-light"), animations: "disabled" });
+                await page.screenshot({ path: filename("chat-light"), ...screenshotOptions });
             } else {
                 await expect(timeline).toHaveCSS("background-image", "none");
                 if (theme === "custom-OKO темна" || theme === "light") {
                     await page.screenshot({
                         path: filename(theme === "light" ? "chat-element-light" : "chat-dark"),
-                        animations: "disabled",
+                        ...screenshotOptions,
                     });
                 }
             }
