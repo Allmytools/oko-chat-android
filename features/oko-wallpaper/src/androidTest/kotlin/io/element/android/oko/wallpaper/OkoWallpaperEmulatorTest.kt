@@ -10,6 +10,8 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.graphics.Bitmap
 import android.graphics.drawable.Icon
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -73,10 +75,15 @@ class OkoWallpaperEmulatorTest {
         val before = wallpaperPatch()
         saveScreenshot("low-memory-scroll-before.png")
         val timeline = compose.onNodeWithTag("test-timeline")
+        val packageName = activity.packageName
+        shell("dumpsys gfxinfo $packageName reset")
         timeline.performScrollToIndex(40)
         compose.onNodeWithTag("row-40").assertExists()
         repeat(4) { timeline.performTouchInput { swipeUp() } }
         assertEquals("The wallpaper must stay fixed when the timeline scrolls", before, wallpaperPatch())
+        val frames = shell("dumpsys gfxinfo $packageName framestats")
+        assertTrue("Expected frame timing from the running test activity", frames.contains("Total frames rendered:"))
+        File(proofDirectory(), "low-memory-frames.txt").writeText(frames)
         saveScreenshot("low-memory-scroll-after.png")
     }
 
@@ -90,22 +97,31 @@ class OkoWallpaperEmulatorTest {
         assertNotEquals("The final APK must contain its OKO notification icon", 0, iconId)
         val manager = checkNotNull(context.getSystemService(NotificationManager::class.java))
         val channel = "oko-asset-proof"
+        val message = "Перевірка значка з готового APK"
+        assertTrue("The emulator must allow test notifications", manager.areNotificationsEnabled())
         manager.createNotificationChannel(NotificationChannel(channel, "OKO test", NotificationManager.IMPORTANCE_DEFAULT))
         manager.notify(
             4,
             Notification.Builder(context, channel)
                 .setSmallIcon(Icon.createWithResource(packageName, iconId))
                 .setContentTitle("OKO test")
-                .setContentText("Перевірка значка з готового APK")
+                .setContentText(message)
                 .build(),
         )
         val automation = instrumentation.uiAutomation
         try {
-            automation.executeShellCommand("cmd statusbar expand-notifications").close()
-            automation.waitForIdle(600, 5_000)
+            assertTrue("The notification was not posted", manager.activeNotifications.any { it.id == 4 })
+            shell("cmd statusbar expand-notifications")
+            val deadline = SystemClock.elapsedRealtime() + 12_000
+            var visible = false
+            while (!visible && SystemClock.elapsedRealtime() < deadline) {
+                visible = automation.rootInActiveWindow?.findAccessibilityNodeInfosByText(message)?.isNotEmpty() == true
+                if (!visible) SystemClock.sleep(150)
+            }
+            assertTrue("The posted notification must be visible before capturing", visible)
             saveScreenshot("notification-icon.png")
         } finally {
-            automation.executeShellCommand("cmd statusbar collapse").close()
+            shell("cmd statusbar collapse")
             manager.cancel(4)
         }
     }
@@ -117,12 +133,20 @@ class OkoWallpaperEmulatorTest {
         }
     }
 
+    private fun proofDirectory(): File = checkNotNull(compose.activity.getExternalFilesDir(null))
+
+    private fun shell(command: String): String {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        return ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command))
+            .bufferedReader()
+            .use { it.readText() }
+    }
+
     private fun saveScreenshot(name: String) {
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-        val directory = checkNotNull(compose.activity.getExternalFilesDir(null))
         val bitmap = checkNotNull(automation.takeScreenshot())
         try {
-            File(directory, name).outputStream().use { file ->
+            File(proofDirectory(), name).outputStream().use { file ->
                 assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, file))
             }
         } finally {
