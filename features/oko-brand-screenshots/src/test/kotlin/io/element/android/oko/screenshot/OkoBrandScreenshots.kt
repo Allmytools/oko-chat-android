@@ -33,10 +33,14 @@ import io.element.android.features.login.impl.screens.onboarding.OnBoardingView
 import io.element.android.features.login.impl.screens.onboarding.anOnBoardingState
 import io.element.android.features.messages.impl.MessagesView
 import io.element.android.features.messages.impl.aMessagesState
+import io.element.android.features.messages.impl.timeline.model.TimelineItem
+import io.element.android.features.messages.impl.timeline.model.virtual.TimelineItemReadMarkerModel
 import io.element.android.features.preferences.impl.root.PreferencesRootView
 import io.element.android.features.preferences.impl.root.aPreferencesRootState
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.emoji.api.picker.NoOpEmojiPickerRenderer
+import io.element.android.libraries.matrix.api.core.UniqueId
+import kotlinx.collections.immutable.toPersistentList
 import org.junit.Rule
 import org.junit.Test
 
@@ -106,8 +110,11 @@ abstract class OkoBrandScreenshots(
 
     @Test
     fun conversationAndComposer() = snapshot {
+        val messages = aMessagesState()
+        val items = messages.timelineState.timelineItems.toPersistentList()
+        val readMarker = TimelineItem.Virtual(UniqueId("oko-read-marker"), TimelineItemReadMarkerModel)
         MessagesView(
-            state = aMessagesState(),
+            state = messages.copy(timelineState = messages.timelineState.copy(timelineItems = items.add(2, readMarker))),
             onBackClick = {},
             onRoomDetailsClick = {},
             onEventContentClick = { _, _ -> false },

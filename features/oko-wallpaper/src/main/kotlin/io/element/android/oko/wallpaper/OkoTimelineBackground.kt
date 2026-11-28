@@ -11,13 +11,19 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -25,6 +31,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -34,10 +41,15 @@ private val lightAccent = Color(0xFF008069)
 private val wallpaperBase = Color(0xFFEFEAE2)
 
 @Composable
-fun BoxScope.OkoTimelineBackground(enabled: Boolean) {
+fun BoxScope.OkoTimelineBackground(
+    enabled: Boolean,
+    listState: LazyListState? = null,
+    isServiceRow: (Int) -> Boolean = { false },
+) {
     val colors = ElementTheme.colors
     if (!enabled || !colors.isLight || colors.bgAccentRest != lightAccent) return
 
+    val serviceBackdrop = colors.bgCanvasDefault.copy(alpha = 0.96f)
     val context = LocalContext.current
     val assets = context.assets
     val lowRam = remember(context) { context.getSystemService(ActivityManager::class.java)?.isLowRamDevice == true }
@@ -61,6 +73,25 @@ fun BoxScope.OkoTimelineBackground(enabled: Boolean) {
                 modifier = Modifier.fillMaxSize(),
                 alignment = Alignment.Center,
                 contentScale = ContentScale.Crop,
+            )
+        }
+        if (listState != null) {
+            Spacer(
+                Modifier.fillMaxSize().drawBehind {
+                    val layout = listState.layoutInfo
+                    val inset = 8.dp.toPx()
+                    for (item in layout.visibleItemsInfo) {
+                        if (!isServiceRow(item.index)) continue
+                        val fromStart = item.offset + layout.beforeContentPadding
+                        val top = if (layout.reverseLayout) layout.viewportSize.height - fromStart - item.size else fromStart
+                        drawRoundRect(
+                            color = serviceBackdrop,
+                            topLeft = Offset(inset, top.toFloat()),
+                            size = Size((size.width - inset * 2).coerceAtLeast(0f), item.size.toFloat()),
+                            cornerRadius = CornerRadius(inset),
+                        )
+                    }
+                },
             )
         }
     }
