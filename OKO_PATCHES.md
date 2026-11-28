@@ -34,3 +34,4 @@
 | `desktop/package-web.sh`, `.github/workflows/oko-web-build.yml`, `docs/oko/ROZHORTANNIA_WEB.md` | Перевірка підпису Element, вебпакет із SHA-256, знімки Chromium | 🟢 збирання ОКО | `oko-web` та `oko-web-screenshots` |
 | `.github/workflows/oko-desktop-build.yml`, `desktop/config/verify-windows-icons.ps1` | Перевірені PNG та B5c з виконуваних файлів, 48 кадрів GIF із `Setup.exe` | 🟢 збирання ОКО | Журнал `oko-desktop-build` і артефакт Windows |
 | `desktop/screenshots/capture.mjs` | Перевірки шпалер, шрифтів і кольорів службових рядків у зібраних пакетах | 🟢 тести ОКО | Знімки артефактів та журнал Chromium |
+| `branding/oko/wallpaper_khaos/wallpapers.json`, `wallpaper/` | Змінні PNG з одним конфігом. CSS отримує URL з конфігу, збірка бере готові PNG окремо від генератора | 🟢 ресурси OKO | Замінити PNG з тим самим іменем і звірити готовий пакет |

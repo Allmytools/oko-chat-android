@@ -3,10 +3,16 @@ import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 export const wallpaperLink = '<link rel="stylesheet" href="themes/oko/oko-wallpaper.css">';
-export const wallpaperFiles = [
-    "interatletika_khaos_chystyi_3840x2160.png",
-    "interatletika_khaos_chystyi_phone_1290x2796.png",
-];
+const configFile = new URL("../../branding/oko/wallpaper_khaos/wallpapers.json", import.meta.url);
+export const wallpaperSettings = JSON.parse(await readFile(configFile, "utf8"));
+assert.match(wallpaperSettings.directory, /^[a-z0-9_-]+(?:\/[a-z0-9_-]+)*$/i, "Use a relative wallpaper directory");
+export const wallpaperSource = new URL(wallpaperSettings.directory + "/", configFile);
+export const wallpaperFiles = [wallpaperSettings.desktop, wallpaperSettings.phone];
+for (const filename of wallpaperFiles) {
+    assert.match(filename, /^[a-z0-9_-]+\.png$/i, "Use a PNG filename without a directory");
+}
+assert.notEqual(wallpaperSettings.desktop, wallpaperSettings.phone, "Use distinct desktop and phone assets");
+export const wallpaperScript = '<script src="themes/oko/oko-wallpapers.js" defer></script>';
 const selectors = [".mx_RoomView_timeline", ".mx_RoomView_messagePanel"];
 
 export async function checkTimelineSelectors(webapp) {
@@ -33,5 +39,5 @@ export async function linkWallpaper(webapp) {
     const html = await readFile(index, "utf8");
     assert.equal(html.match(/<\/head>/gi)?.length, 1, "Expected one closing head in Element index.html");
     assert.ok(!html.includes(wallpaperLink), "Wallpaper stylesheet is already linked");
-    await writeFile(index, html.replace(/<\/head>/i, "  " + wallpaperLink + "\n  </head>"));
+    await writeFile(index, html.replace(/<\/head>/i, "  " + wallpaperLink + "\n  " + wallpaperScript + "\n  </head>"));
 }

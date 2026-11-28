@@ -1,7 +1,7 @@
 /* Element sets the marker on body for a custom theme and clears it on theme changes. */
 body[style*="--oko-wallpaper-light:"] .mx_RoomView_timeline > .mx_RoomView_messagePanel {
     background-color: var(--oko-wallpaper-light);
-    background-image: url("wallpaper/interatletika_khaos_chystyi_3840x2160.png");
+    background-image: var(--oko-wallpaper-desktop-image);
     background-repeat: no-repeat;
     background-size: cover;
     background-position: center;
@@ -10,7 +10,7 @@ body[style*="--oko-wallpaper-light:"] .mx_RoomView_timeline > .mx_RoomView_messa
 
 @media (aspect-ratio < 1/1) {
     body[style*="--oko-wallpaper-light:"] .mx_RoomView_timeline > .mx_RoomView_messagePanel {
-        background-image: url("wallpaper/interatletika_khaos_chystyi_phone_1290x2796.png");
+        background-image: var(--oko-wallpaper-phone-image);
     }
 }
 

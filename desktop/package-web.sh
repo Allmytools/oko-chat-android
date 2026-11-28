@@ -5,7 +5,6 @@ root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 tag=$(tr -d '\r\n' < "$root/desktop/ELEMENT_WEB_TAG")
 [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
 work=$1
-wallpapers=$2
 release="element-$tag.tar.gz"
 url="https://github.com/element-hq/element-web/releases/download/$tag/$release"
 fingerprint=712BFBEE92DCA45252DB17D7C7BE97EFA179B100
@@ -25,8 +24,8 @@ sha256sum "$release"
 tar -xzf "$release" --strip-components=1 -C webapp
 node "$root/desktop/config/generate.mjs" "$work/config"
 cp -- config/config.json webapp/config.json
-node "$root/desktop/config/brand-webapp.mjs" "$work/webapp" "$wallpapers"
-node "$root/desktop/config/verify.mjs" "$work/webapp" "$work/config/config.json" "$wallpapers"
+node "$root/desktop/config/brand-webapp.mjs" "$work/webapp"
+node "$root/desktop/config/verify.mjs" "$work/webapp" "$work/config/config.json"
 tar -czf "artifacts/oko-web-$tag.tar.gz" -C webapp .
 (cd artifacts && sha256sum "oko-web-$tag.tar.gz" > SHA256SUMS)
 wc -c "artifacts/oko-web-$tag.tar.gz"

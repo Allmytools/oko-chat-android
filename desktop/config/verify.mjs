@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { checkTimelineSelectors, wallpaperFiles, wallpaperLink } from "./wallpaper.mjs";
+import { checkTimelineSelectors, wallpaperFiles, wallpaperLink, wallpaperScript, wallpaperSettings, wallpaperSource } from "./wallpaper.mjs";
 
-const [webapp, expectedConfig, wallpapers, desktopResources, installerGif] = process.argv.slice(2);
+const [webapp, expectedConfig, desktopResources, installerGif] = process.argv.slice(2);
 const readJson = async (path) => JSON.parse(await readFile(path, "utf8"));
 const config = await readJson(join(webapp, "config.json"));
 const brand = new URL("../../branding/oko/desktop/", import.meta.url);
@@ -44,15 +44,17 @@ for (const asset of assets) {
 await checkTimelineSelectors(webapp);
 const index = await readFile(join(webapp, "index.html"), "utf8");
 assert.equal(index.split(wallpaperLink).length - 1, 1, "Expected one wallpaper stylesheet link");
-const manifest = await readFile(new URL("../../branding/oko/wallpaper_khaos/SHA256SUMS", import.meta.url), "utf8");
-const wallpaperDirectory = join(webapp, "themes/oko/wallpaper");
-assert.deepEqual((await readdir(wallpaperDirectory)).sort(), [...wallpaperFiles].sort());
-for (const file of wallpaperFiles) {
-    const expected = manifest.split(/\r?\n/).find((line) => line.endsWith("/" + file))?.split(" ")[0];
-    const contents = await readFile(join(wallpaperDirectory, file));
-    assert.deepEqual(contents, await readFile(join(wallpapers, file)), file);
-    assert.equal(createHash("sha256").update(contents).digest("hex"), expected, file);
-    console.log(file, "SHA-256", expected);
+assert.equal(index.split(wallpaperScript).length - 1, 1, "Expected one wallpaper configuration script");
+const packagedImages = join(webapp, "themes", "oko", wallpaperSettings.directory);
+assert.deepEqual((await readdir(packagedImages)).sort(), [...wallpaperFiles].sort());
+for (const [file, width, height] of [[wallpaperSettings.desktop, 3840, 2160], [wallpaperSettings.phone, 1290, 2796]]) {
+    const contents = await readFile(join(packagedImages, file));
+    assert.deepEqual(contents, await readFile(new URL(file, wallpaperSource)), file);
+    assert.equal(contents.subarray(0, 8).toString("hex"), "89504e470d0a1a0a", file);
+    assert.equal(contents.subarray(12, 16).toString("ascii"), "IHDR", file);
+    assert.equal(contents.readUInt32BE(16), width, file);
+    assert.equal(contents.readUInt32BE(20), height, file);
+    console.log(file, "SHA-256", createHash("sha256").update(contents).digest("hex"));
 }
 for (const theme of config.setting_defaults.custom_themes) {
     const name = theme.is_dark ? "dark" : "light";

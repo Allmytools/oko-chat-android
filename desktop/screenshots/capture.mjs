@@ -3,6 +3,7 @@ import { mkdir, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { setTimeout } from "node:timers/promises";
+import { wallpaperSettings } from "../config/wallpaper.mjs";
 
 const [webDirectory, output] = process.argv.slice(2);
 const require = createRequire(resolve(process.env.OKO_PLAYWRIGHT_DIR ?? ".", "package.json"));
@@ -205,12 +206,12 @@ try {
             for (const selector of [".mx_LeftPanel", ".mx_MessageComposer"]) {
                 const images = await imagesIn(selector);
                 if (wide) assert.ok(images.length > 0, "Expected Element selector " + selector);
-                assert.ok(images.every((image) => !image.includes("khaos_chystyi")), "Wallpaper leaked into " + selector);
+                assert.ok(images.every((image) => !image.includes("/themes/oko/" + wallpaperSettings.directory + "/")), "Wallpaper leaked into " + selector);
             }
             if (background) await expect(timeline).toHaveCSS("background-color", background);
             if (theme === "custom-OKO світла") {
-                const size = viewport.width < viewport.height ? "phone_1290x2796" : "3840x2160";
-                const image = webOrigin + "/themes/oko/wallpaper/interatletika_khaos_chystyi_" + size + ".png";
+                const file = viewport.width < viewport.height ? wallpaperSettings.phone : wallpaperSettings.desktop;
+                const image = webOrigin + "/themes/oko/" + wallpaperSettings.directory + "/" + file;
                 await expect(timeline).toHaveCSS("background-image", 'url("' + image + '")');
                 await expect(timeline).toHaveCSS("background-repeat", "no-repeat");
                 await expect(timeline).toHaveCSS("background-size", "cover");
