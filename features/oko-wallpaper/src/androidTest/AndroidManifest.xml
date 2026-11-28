@@ -4,7 +4,4 @@
     <queries>
         <package android:name="com.interatletika.oko.test" />
     </queries>
-    <application android:label="OKO asset test">
-        <activity android:name="androidx.activity.ComponentActivity" android:exported="false" />
-    </application>
 </manifest>

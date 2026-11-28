@@ -67,6 +67,12 @@ jobs:
               pixel_sha=$(unzip -p "${apks[0]}" "$asset" | sha256sum)
               [[ "${pixel_sha%% *}" == c81ddeee1f1786e92eddf779a72b77bc311c966eea06487e9ca1dd6d08ae4501 ]]
               echo "$abi: SHA-256 of packaged wallpaper ${pixel_sha%% *}"
+              resources="$RUNNER_TEMP/oko-apk-$abi-resources.txt"
+              "$tools/aapt2" dump resources "${apks[0]}" > "$resources"
+              for resource in mipmap/ic_launcher mipmap/ic_launcher_round mipmap/oko_launcher_monochrome \
+                  drawable/oko_launcher_wordmark drawable/oko_splash drawable/onboarding_logo drawable/ic_notification; do
+                grep -E "resource .*[: ]$resource([[:space:]]|$)" -A 7 "$resources"
+              done
             fi
             cp -- "${apks[0]}" "$RUNNER_TEMP/oko-unsigned-apks/oko-test-$abi-unsigned.apk"
           done
