@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
@@ -54,10 +55,11 @@ class OkoWallpaperEmulatorTest {
         val memory = checkNotNull(activity.getSystemService(ActivityManager::class.java))
         assertTrue("Expected a constrained app heap, got ${memory.memoryClass} MiB", memory.memoryClass <= 256)
         val palette = OkoPalette.branded(SemanticColorsLightDark.default)
+        val showWallpaper = mutableStateOf(true)
         compose.setContent {
             ElementTheme(theme = Theme.Light, applySystemBarsUpdate = false, compoundLight = palette.light) {
-                Box(Modifier.fillMaxSize().testTag("wallpaper-surface")) {
-                    OkoTimelineBackground(enabled = true)
+                Box(Modifier.fillMaxSize().background(Color(0xFFEFEAE2)).testTag("wallpaper-surface")) {
+                    OkoTimelineBackground(enabled = showWallpaper.value)
                     LazyColumn(Modifier.fillMaxSize().testTag("test-timeline")) {
                         items(120) { index ->
                             Spacer(
@@ -76,16 +78,32 @@ class OkoWallpaperEmulatorTest {
         val before = wallpaperPatch()
         saveScreenshot("low-memory-scroll-before.png")
         val timeline = compose.onNodeWithTag("test-timeline")
-        val packageName = activity.packageName
-        shell("dumpsys gfxinfo $packageName reset")
         timeline.performScrollToIndex(40)
         compose.onNodeWithTag("row-40").assertExists()
         repeat(4) { timeline.performTouchInput { swipeUp() } }
         assertEquals("The wallpaper must stay fixed when the timeline scrolls", before, wallpaperPatch())
-        val frames = shell("dumpsys gfxinfo $packageName framestats")
-        assertTrue("Expected frame timing from the running test activity", frames.contains("Total frames rendered:"))
-        File(proofDirectory(), "low-memory-frames.txt").writeText(frames)
         saveScreenshot("low-memory-scroll-after.png")
+
+        val packageName = activity.packageName
+        val measurements = listOf("plain-1" to false, "wallpaper-1" to true, "wallpaper-2" to true, "plain-2" to false)
+        for ((name, enabled) in measurements) {
+            compose.runOnIdle { showWallpaper.value = enabled }
+            timeline.performScrollToIndex(0)
+            if (enabled) {
+                compose.waitUntil(timeoutMillis = 12_000) { wallpaperPatch().distinct().size > 8 }
+            }
+            // Warm the list and finish image uploads before the measured gestures.
+            timeline.performTouchInput { swipeUp() }
+            timeline.performScrollToIndex(0)
+            compose.waitForIdle()
+            shell("dumpsys gfxinfo $packageName reset")
+            timeline.performScrollToIndex(40)
+            repeat(4) { timeline.performTouchInput { swipeUp() } }
+            compose.waitForIdle()
+            val frames = shell("dumpsys gfxinfo $packageName framestats")
+            assertTrue("Expected frame timing for $name", frames.contains("Total frames rendered:"))
+            File(proofDirectory(), "low-memory-frames-$name.txt").writeText(frames)
+        }
     }
 
     @Test
