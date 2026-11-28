@@ -4,6 +4,7 @@
 
 package io.element.android.oko.wallpaper
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.ActivityManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -31,6 +32,7 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toBitmap
 import androidx.test.platform.app.InstrumentationRegistry
 import io.element.android.compound.colors.OkoPalette
 import io.element.android.compound.colors.SemanticColorsLightDark
@@ -95,6 +97,7 @@ class OkoWallpaperEmulatorTest {
         val appResources = context.packageManager.getResourcesForApplication(packageName)
         val iconId = appResources.getIdentifier("ic_notification", "drawable", packageName)
         assertNotEquals("The final APK must contain its OKO notification icon", 0, iconId)
+        val icon = checkNotNull(appResources.getDrawable(iconId, null)).toBitmap()
         val manager = checkNotNull(context.getSystemService(NotificationManager::class.java))
         val channel = "oko-asset-proof"
         val message = "Перевірка значка з готового APK"
@@ -103,26 +106,35 @@ class OkoWallpaperEmulatorTest {
         manager.notify(
             4,
             Notification.Builder(context, channel)
-                .setSmallIcon(Icon.createWithResource(packageName, iconId))
+                .setSmallIcon(Icon.createWithBitmap(icon))
                 .setContentTitle("OKO test")
                 .setContentText(message)
                 .build(),
         )
         val automation = instrumentation.uiAutomation
+        val serviceInfo = automation.serviceInfo
+        val originalFlags = serviceInfo.flags
+        serviceInfo.flags = originalFlags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+        automation.serviceInfo = serviceInfo
         try {
             assertTrue("The notification was not posted", manager.activeNotifications.any { it.id == 4 })
             shell("cmd statusbar expand-notifications")
             val deadline = SystemClock.elapsedRealtime() + 12_000
             var visible = false
             while (!visible && SystemClock.elapsedRealtime() < deadline) {
-                visible = automation.rootInActiveWindow?.findAccessibilityNodeInfosByText(message)?.isNotEmpty() == true
+                visible = automation.windows.any { window ->
+                    window.root?.findAccessibilityNodeInfosByText(message)?.isNotEmpty() == true
+                }
                 if (!visible) SystemClock.sleep(150)
             }
+            if (!visible) saveScreenshot("notification-shade-debug.png")
             assertTrue("The posted notification must be visible before capturing", visible)
             saveScreenshot("notification-icon.png")
         } finally {
             shell("cmd statusbar collapse")
             manager.cancel(4)
+            serviceInfo.flags = originalFlags
+            automation.serviceInfo = serviceInfo
         }
     }
 
