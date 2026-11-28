@@ -184,14 +184,16 @@ try {
             const dismiss = page.getByRole("alert").getByRole("button", { name: /^ok$/i }).first();
             await dismiss.click({ timeout: 1500 }).catch(() => {});
             await dismiss.click({ timeout: 1500 }).catch(() => {});
-            const verificationNudge = page.getByRole("alert").filter({ hasText: "Verify this device" });
-            await verificationNudge.getByRole("button", { name: "Later", exact: true }).click({ timeout: 1500 }).catch(() => {});
+            const dismissVerificationTip = () => page.getByRole("button", { name: "Later", exact: true })
+                .first().click({ timeout: 2500 }).catch(() => {});
+            await dismissVerificationTip();
             if (background && wide) {
                 await page.screenshot({ path: filename("home-" + colorScheme), animations: "disabled" });
             }
 
             await page.evaluate((id) => { location.hash = "/room/" + id; }, roomId);
             await expect(page.getByText(sampleMessage, { exact: true })).toBeVisible({ timeout: 15000 });
+            await dismissVerificationTip();
             const timeline = page.locator(".mx_RoomView_timeline > .mx_RoomView_messagePanel");
             await expect(timeline).toHaveCount(1);
             await expect(timeline).toBeVisible();
@@ -223,6 +225,14 @@ try {
                     const style = getComputedStyle(element);
                     return { classes: element.className, foreground: style.color, background: style.backgroundColor };
                 }));
+                for (const name of ["mx_MessageTimestamp", "mx_TextualEvent", "mx_TimelineSeparator", "mx_MessagePanel_myReadMarker"]) {
+                    const rows = serviceRows.filter(({ classes }) => classes.split(" ").includes(name));
+                    assert.ok(rows.length > 0, "Missing fixture for " + name);
+                    for (const row of rows) {
+                        assert.equal(row.foreground, "rgb(27, 29, 34)", name);
+                        assert.equal(row.background, "rgba(239, 234, 226, 0.9)", name);
+                    }
+                }
                 console.log("Timeline service styles", viewport.width, JSON.stringify(serviceRows));
                 await page.screenshot({ path: filename("chat-light"), animations: "disabled" });
             } else {
