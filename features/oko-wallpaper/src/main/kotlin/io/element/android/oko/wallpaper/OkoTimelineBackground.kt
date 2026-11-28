@@ -6,7 +6,11 @@ package io.element.android.oko.wallpaper
 
 import android.app.ActivityManager
 import android.content.res.AssetManager
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxScope
@@ -27,7 +31,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -56,17 +62,19 @@ fun BoxScope.OkoTimelineBackground(
     val assets = context.assets
     val lowRam = remember(context) { context.getSystemService(ActivityManager::class.java)?.isLowRamDevice == true }
 
-    BoxWithConstraints(Modifier.matchParentSize().clipToBounds().background(wallpaperBase)) {
-        val smallViewport = with(LocalDensity.current) { maxWidth.roundToPx() <= 322 && maxHeight.roundToPx() <= 699 }
-        // BitmapFactory downsamples during PNG decode. Even on a large viewport, no full-size bitmap is allocated.
-        val sampleSize = if (lowRam || smallViewport) 4 else 2
+    BoxWithConstraints(Modifier.matchParentSize()) {
+        val (width, height) = with(LocalDensity.current) { maxWidth.roundToPx() to maxHeight.roundToPx() }
+        val sampleSize = if (lowRam || (width <= 322 && height <= 699)) 4 else 2
         val bitmap = if (LocalInspectionMode.current) {
-            remember(assets, sampleSize) { decodeWallpaper(assets, sampleSize) }
+            remember(assets, sampleSize, width, height) { decodeWallpaper(assets, sampleSize, width, height) }
         } else {
-            val loaded by produceState<ImageBitmap?>(null, assets, sampleSize) {
-                value = withContext(Dispatchers.IO) { decodeWallpaper(assets, sampleSize) }
+            val loaded by produceState<ImageBitmap?>(null, assets, sampleSize, width, height) {
+                value = withContext(Dispatchers.IO) { decodeWallpaper(assets, sampleSize, width, height) }
             }
             loaded
+        }
+        if (bitmap == null || bitmap.asAndroidBitmap().hasAlpha()) {
+            Spacer(Modifier.matchParentSize().background(wallpaperBase))
         }
         if (bitmap != null) {
             Image(
@@ -79,7 +87,7 @@ fun BoxScope.OkoTimelineBackground(
         }
         if (listState != null) {
             Spacer(
-                Modifier.fillMaxSize().drawBehind {
+                Modifier.fillMaxSize().clipToBounds().drawBehind {
                     val layout = listState.layoutInfo
                     val inset = 8.dp.toPx()
                     for (item in layout.visibleItemsInfo) {
@@ -99,12 +107,29 @@ fun BoxScope.OkoTimelineBackground(
     }
 }
 
-private fun decodeWallpaper(assets: AssetManager, sampleSize: Int): ImageBitmap? {
+private fun decodeWallpaper(assets: AssetManager, sampleSize: Int, width: Int, height: Int): ImageBitmap? {
     val settings = assets.open(WALLPAPER_SETTINGS).bufferedReader().use { JSONObject(it.readText()) }
     val directory = settings.getString("directory")
     val filename = settings.getString("phone")
-    return assets.open("oko/$directory/$filename").use { input ->
+    val decoded = assets.open("oko/$directory/$filename").use { input ->
         val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-        BitmapFactory.decodeStream(input, null, options)?.asImageBitmap()
-    }
+        BitmapFactory.decodeStream(input, null, options)
+    } ?: return null
+
+    // Keep the decoded size on large viewports. On small viewports, prepare an opaque
+    // center crop once so the renderer can draw it at 1:1 as the list scrolls.
+    if (width !in 1..decoded.width || height !in 1..decoded.height) return decoded.asImageBitmap()
+
+    val scale = maxOf(width.toFloat() / decoded.width, height.toFloat() / decoded.height)
+    val scaledWidth = decoded.width * scale
+    val scaledHeight = decoded.height * scale
+    val left = (width - scaledWidth) / 2
+    val top = (height - scaledHeight) / 2
+    val cropped = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(cropped)
+    canvas.drawColor(wallpaperBase.toArgb())
+    canvas.drawBitmap(decoded, null, RectF(left, top, left + scaledWidth, top + scaledHeight), Paint(Paint.FILTER_BITMAP_FLAG))
+    cropped.setHasAlpha(false)
+    decoded.recycle()
+    return cropped.asImageBitmap()
 }
