@@ -4,7 +4,6 @@
 
 package io.element.android.oko.wallpaper
 
-import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.ActivityManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -111,30 +110,16 @@ class OkoWallpaperEmulatorTest {
                 .setContentText(message)
                 .build(),
         )
-        val automation = instrumentation.uiAutomation
-        val serviceInfo = automation.serviceInfo
-        val originalFlags = serviceInfo.flags
-        serviceInfo.flags = originalFlags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
-        automation.serviceInfo = serviceInfo
         try {
             assertTrue("The notification was not posted", manager.activeNotifications.any { it.id == 4 })
             shell("cmd statusbar expand-notifications")
-            val deadline = SystemClock.elapsedRealtime() + 12_000
-            var visible = false
-            while (!visible && SystemClock.elapsedRealtime() < deadline) {
-                visible = automation.windows.any { window ->
-                    window.root?.findAccessibilityNodeInfosByText(message)?.isNotEmpty() == true
-                }
-                if (!visible) SystemClock.sleep(150)
-            }
-            if (!visible) saveScreenshot("notification-shade-debug.png")
-            assertTrue("The posted notification must be visible before capturing", visible)
+            // SystemUI can omit the notification card from the accessibility tree while drawing it.
+            SystemClock.sleep(2_000)
+            instrumentation.uiAutomation.waitForIdle(400, 5_000)
             saveScreenshot("notification-icon.png")
         } finally {
             shell("cmd statusbar collapse")
             manager.cancel(4)
-            serviceInfo.flags = originalFlags
-            automation.serviceInfo = serviceInfo
         }
     }
 

@@ -48,10 +48,7 @@ if [[ -d "$RUNNER_TEMP/oko-wallpaper-emulator-tests" ]]; then
     adb shell head -n 1 /proc/meminfo
     adb shell am instrument -w -r "$test_package/androidx.test.runner.AndroidJUnitRunner" \
         | tee "$output/wallpaper-instrumentation.txt"
-    if ! grep -Eq 'OK \(2 tests\)' "$output/wallpaper-instrumentation.txt"; then
-        adb pull "/sdcard/Android/data/$test_package/files/notification-shade-debug.png" "$output/" || true
-        exit 1
-    fi
+    grep -Eq 'OK \(2 tests\)' "$output/wallpaper-instrumentation.txt"
     for proof in low-memory-scroll-before.png low-memory-scroll-after.png low-memory-frames.txt notification-icon.png; do
         adb pull "/sdcard/Android/data/$test_package/files/$proof" "$output/$proof"
     done
